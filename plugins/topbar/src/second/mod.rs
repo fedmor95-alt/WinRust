@@ -1,6 +1,6 @@
 //! topbar: a bar on every other monitor (#124), like Windows 11's: Start, the same pins and windows, the clock, and the
 //! tray icons chosen for that monitor (#305). The system group stays on the main bar. With the Oxid style it is the main
-//! dock itself, drawn a second time (dock.rs); on the Left and Right edges it stands vertically along the monitor's height.
+//! dock itself, drawn a second time (dock.rs); a floating dock of another style stands there too (pill.rs); on the Left and Right edges it stands vertically along the monitor's height.
 //! A button with windows shows their previews on hover, and a click on one with several steps through them. A right click
 //! opens the same menus as on the primary bar (app menu, the bar menu, Start, the clock), next to this bar at the click.
 use super::*;
@@ -16,11 +16,13 @@ mod dock_mouse;
 mod drag;
 mod notch;
 mod own; // the settings a dock has of its own
+mod pill; // the floating dock of the other styles
 pub(crate) use dock::{hides, icon_for, lent, tick};
 pub(crate) use dock_anim::is_sliding as dock_sliding;
 pub(crate) use dock_mouse::fly_pos;
 pub(crate) use notch::{notch, notches};
 pub(crate) use own::{any_bell, any_liquid};
+pub(crate) use pill::follow_content;
 
 thread_local! {
     pub(super) static FRAMES: RefCell<HashMap<HWND, Cell<FrameBuf>>> = RefCell::new(HashMap::new());
@@ -256,7 +258,7 @@ pub(crate) use monitors::{drifted, invalidate, invalidate_widgets, keep_bar_awak
 /// Where button `i` is on the bar of `w`'s monitor, on screen: a window there minimizes into it. None on the main bar's monitor.
 pub(crate) unsafe fn button_rect(w: HWND, i: i32) -> Option<RECT> {
     let bar = bar_on(&bars(), crate::mon_id(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST)))?;
-    let c = at_monitor(bar, || if crate::mac_dock() { dock::button_cx(bar, i) } else { wnd::button_cx(bar, i) })?;
+    let c = at_monitor(bar, || if pill::floats() { dock::button_cx(bar, i) } else { wnd::button_cx(bar, i) })?;
     Some(button_box(dock::stands(bar), c, vert()))
 }
 

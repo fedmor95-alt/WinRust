@@ -118,7 +118,7 @@ pub(super) fn tray_icon_bounds(client: RECT, side: &Side, slot: usize, size: i32
 pub(crate) unsafe fn tray_icon_rects(index: usize) -> Vec<(HWND, RECT)> {
     bars().into_iter().filter_map(|(window, _)| {
         if IsWindowVisible(window) == 0 { return None; }
-        if crate::mac_dock() { return dock::tray_rect(window, index).map(|r| (window, r)); }
+        if pill::floats() { return dock::tray_rect(window, index).map(|r| (window, r)); }
         at_monitor(window, || {
             let (side, shown) = right(window); // a hidden tray shows no icon: no rectangle to light up or click
             let slot = shown.iter().position(|&i| i == index)?;
@@ -186,6 +186,19 @@ pub(super) fn row_slots(w: i32, n: usize, gap: i32, min: i32, max: i32, side: i3
     (0..n).map(|slot| (x0 + slot as i32 * (bw + gap), bw)).collect()
 }
 
+/// Which of a bar's buttons have a title, None when it shows icons alone.
+fn labeled(list: &[usize]) -> Option<Vec<bool>> {
+    if !crate::bar_labels() || (!crate::uncombine() && !crate::win7()) {
+        return None;
+    }
+    let own = crate::opt(crate::Opt::OwnMonitor) != 0;
+    Some(BTNS.with_borrow(|btns| {
+        list.iter()
+            .map(|&i| i > 0 && btns.get(i).is_some_and(|b| !(own && b.mon == 0 || b.wins.is_empty())))
+            .collect()
+    }))
+}
+
 /// Each button's (x, width) on a bar `width` wide whose right `side` pixels hold the tray and the clock (`Side::width`).
 /// Reserving room for up to 8 tray icons of the whole tray here, as before, squeezed the buttons on bars that show only a
 /// few of them.
@@ -207,15 +220,9 @@ pub(super) unsafe fn slots(width: i32, list: &[usize], side: i32) -> Vec<(i32, i
     if vert() {
         return fit::side_slots(width, list.len(), side, bar_gap(), icon_px(), icon_air(), sc(16), i18n::style::align_left());
     }
-    if !crate::bar_labels() || (!crate::uncombine() && !crate::win7()) {
+    let Some(labeled) = labeled(list) else {
         return row_slots(width, list.len(), gap, sc(16), sc(BTN_W + crate::spacing_delta()), side, i18n::style::align_left());
-    }
-    let own = crate::opt(crate::Opt::OwnMonitor) != 0;
-    let labeled: Vec<bool> = BTNS.with_borrow(|btns| {
-        list.iter()
-            .map(|&i| i > 0 && btns.get(i).is_some_and(|b| !(own && b.mon == 0 || b.wins.is_empty())))
-            .collect()
-    });
+    };
     let labeled_n = labeled.iter().filter(|&&on| on).count() as i32;
     let compact_n = labeled.len() as i32 - labeled_n;
     let avail = (width - side - 2 * gap).max(1);
@@ -248,7 +255,7 @@ pub(super) fn classify(side: &Side, width: i32, x: i32, slots: &[(i32, i32)], li
 /// `pos` is client x on horizontal bars and client y on vertical bars.
 pub(super) unsafe fn hit(w: HWND, x: i32, y: i32) -> i32 {
     let pos = if vert() { y } else { x };
-    if crate::mac_dock() {
+    if pill::floats() {
         return dock::hit(w, pos);
     }
     let mut r: RECT = zeroed();
