@@ -74,6 +74,11 @@ unsafe fn navigation_font(cell: RECT, fallback: HFONT) -> HFONT {
     symbol_font(px, fallback)
 }
 
+/// The gear, the lens and the bin: a step smaller than the app icons beside them.
+unsafe fn lead_font(cell: RECT, fallback: HFONT) -> HFONT {
+    crate::paint::glyph_px(cell).map_or(fallback, |px| symbol_font(px * 4 / 5, fallback))
+}
+
 /// The icon font at `px` device pixels, or `fallback`.
 unsafe fn symbol_font(px: i32, fallback: HFONT) -> HFONT {
     thread_local! {
@@ -105,7 +110,7 @@ pub(crate) unsafe fn lead_icon(dc: HDC, glyph: &str, cell: RECT, hot: bool, f_gl
         crate::paint::symbol(dc, (cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2, crate::paint::symbol_px(), shape, col);
         return;
     }
-    SelectObject(dc, navigation_font(cell, f_glyph));
+    SelectObject(dc, lead_font(cell, f_glyph));
     text(dc, glyph, cell, if hot { icon_ink() } else { mix(pal().dim, icon_ink(), 0.5) }, DT_CENTER);
     SelectObject(dc, f_glyph);
 }
@@ -113,7 +118,7 @@ pub(crate) unsafe fn lead_icon(dc: HDC, glyph: &str, cell: RECT, hot: bool, f_gl
 /// The wide search field in `rc`, over its highlight: the glass, then what is typed into Start or the field's name (#228).
 pub(crate) unsafe fn search_field(dc: HDC, rc: RECT, f_glyph: HFONT) {
     let glass = RECT { right: rc.left + sc(36), ..rc };
-    SelectObject(dc, navigation_font(glass, f_glyph));
+    SelectObject(dc, lead_font(glass, f_glyph));
     text(dc, SEARCH_GLYPH, glass, pal().dim, DT_CENTER);
     SelectObject(dc, bar_fonts()[0]);
     let at = RECT { left: rc.left + sc(38), right: rc.right - sc(8), ..rc };
