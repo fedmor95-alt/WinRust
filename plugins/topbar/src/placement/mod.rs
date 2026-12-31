@@ -63,6 +63,7 @@ pub(super) unsafe fn place(hwnd: HWND) {
     // its smaller rounding and the shadow that comes with it showed as a faint second outline around the dock's ends.
     let dwm = dock_corner(hwnd);
     mac_glass(hwnd);
+    dock_rim(hwnd);
     liquid::aside(hwnd, mac_dock());
     dock_region(hwnd, w, bar_h(), dwm);
     if vert() {
@@ -85,6 +86,14 @@ unsafe fn dock_corner(hwnd: HWND) -> bool {
     DwmSetWindowAttribute(hwnd, 33, &corner as *const i32 as _, 4) == 0
 }
 
+/// Local: the floating dock has no outline, Windows' own light rim around a rounded window is switched off.
+unsafe fn dock_rim(hwnd: HWND) {
+    if dock() && !mac() {
+        let none = 0xFFFF_FFFEu32; // DWMWA_COLOR_NONE
+        DwmSetWindowAttribute(hwnd, 34, &none as *const u32 as _, 4);
+    }
+}
+
 /// Cuts the pill out of a dock `w` x `h` px that DWM does not round, and takes the region off every other bar.
 unsafe fn dock_region(hwnd: HWND, w: i32, h: i32, dwm: bool) {
     SetWindowRgn(hwnd, if bar_needs_rgn(dock(), mac(), style().square(), dwm) { CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h) } else { null_mut() }, 1);
@@ -93,6 +102,7 @@ unsafe fn dock_region(hwnd: HWND, w: i32, h: i32, dwm: bool) {
 /// The main dock's corners on another monitor's bar, `w` x `h` real pixels.
 pub(crate) unsafe fn round_dock(hwnd: HWND, w: i32, h: i32) {
     let dwm = dock_corner(hwnd);
+    dock_rim(hwnd);
     dock_region(hwnd, w, h, dwm);
 }
 

@@ -25,8 +25,8 @@ pub(super) unsafe fn frosted_layer(dc: HDC, cr: RECT, flat: bool) {
         }
     }
     winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
-    if flat {
-        return;
+    if flat || crate::dock() {
+        return; // local: no hairlines on the floating dock
     }
     // the Caelestia bar runs straight into the screen frame
     if vert() && !winrust_common::style::caelestia() {
